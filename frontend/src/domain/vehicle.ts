@@ -29,3 +29,8 @@ export function domainSnapshot(rows: EntryRow[]) {
     ),
   }
 }
+
+// 车辆管理扩展：手机端「临时车无载重资料」入口所需的候选车登记、载重核对、
+// 临时装载联发放、拆分（250+50）、改装联改车、实称签认与断线恢复。
+// 手机静态页 public/desk/vehicle.html 与本工作台视图共用同一 localStorage 键与联号。
+export * from './vehicle-load'

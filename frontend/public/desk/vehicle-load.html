@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#166554">
+<title>车辆装载核对 · 防汛装备检查记录助手</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="./desk.css">
+<style>
+  .vl-top h1 { font-size: clamp(22px, 6vw, 32px); margin: 6px 0 4px; letter-spacing: -0.02em; }
+  .vl-top .vl-links { margin-bottom: 8px; }
+  .vl-top a.vl-back { float: none; display: inline-block; margin: 0 12px 6px 0; font-weight: 700; }
+  .vl-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
+  .vl-stat { background: #edf3ef; border: 1px solid var(--line, #ccdad7); border-radius: 12px; padding: 10px 12px; }
+  .vl-stat span { display: block; font-size: 12px; color: var(--muted, #4d6367); }
+  .vl-stat strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .vl-card h2 { font-size: 18px; margin: 0 0 10px; }
+  .vl-muted { color: var(--muted, #4d6367); font-size: 12.5px; margin: 4px 0; }
+  .vl-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+  .vl-table th, .vl-table td { border-bottom: 1px solid var(--line, #ccdad7); padding: 6px 4px; text-align: left; vertical-align: top; }
+  .vl-badge { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 10px; margin: 2px 0; }
+  .vl-badge.ok { background: #dcf3e7; color: #14532d; }
+  .vl-badge.warn { background: #fdf0d9; color: #8a5400; }
+  .vl-badge.block { background: #fdeceb; color: #8a1f1c; }
+  .vl-asset { border: 1px solid var(--line, #ccdad7); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: #fafcfb; }
+  .vl-asset.ready { border-color: #9fd3bb; background: #f2faf6; }
+  .vl-approve { display: flex; gap: 8px; margin-top: 8px; }
+  .vl-approve input { flex: 1; min-width: 0; }
+  .vl-approve button { min-height: 44px; padding: 8px 12px; white-space: nowrap; }
+  .vl-inline { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+  .vl-inline label { margin: 0; }
+  .vl-inline button { grid-column: 1 / -1; }
+  .vl-check { display: flex !important; flex-direction: row; align-items: center; gap: 8px; font-weight: 600; }
+  .vl-check input { width: auto; min-height: auto; }
+  .vl-result { font-size: 13.5px; font-weight: 600; margin: 8px 0 0; }
+  .vl-result.ok { color: #14532d; }
+  .vl-result.error { color: #a22b28; }
+  .vl-pending { border: 1px solid var(--line, #ccdad7); border-radius: 12px; padding: 12px; margin: 10px 0; background: #fcfdfc; }
+  .vl-cap { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 8px 0; font-size: 13px; }
+  .vl-cap div { background: #eef3f0; border-radius: 8px; padding: 6px 9px; }
+  .vl-cap .over { background: #fdeceb; color: #8a1f1c; font-weight: 700; }
+  .vl-reason { border-radius: 8px; padding: 8px 10px; font-size: 12.5px; margin: 6px 0; border: 1px solid; }
+  .vl-reason.block { background: #fdeceb; border-color: #f0b4b0; color: #7a1d1a; }
+  .vl-reason.warn { background: #fdf6e7; border-color: #ecd29a; color: #7a5200; }
+  .vl-reason.info { background: #eef4fb; border-color: #b9d2ee; color: #1e4a7a; }
+  .vl-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .vl-btn-grid button { width: 100%; min-height: 46px; padding: 10px 8px; font-size: 14px; }
+  .vl-btn-grid button.span2 { grid-column: 1 / -1; }
+  .vl-preflight { background: #eef3f0; border-left: 4px solid #166554; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 8px 0; }
+  .vl-recovery-item { border: 1px solid var(--line, #ccdad7); border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+  .vl-tag { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 700; margin-right: 6px; }
+  .vl-tag.改车 { background: #e7eefc; color: #1e4a7a; }
+  .vl-tag.退载 { background: #fdeceb; color: #8a1f1c; }
+  .vl-tag.发放 { background: #dcf3e7; color: #14532d; }
+  .vl-tag.核对 { background: #fdf0d9; color: #8a5400; }
+  .vl-tag.done { background: #e6ebe8; color: #43584f; }
+  .vl-list { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; }
+  .vl-list li { border-bottom: 1px solid #edf1ee; padding: 6px 0; overflow-wrap: anywhere; }
+  .vl-local { background: #dcf3e7; color: #14532d; border-radius: 6px; padding: 1px 8px; font-size: 11.5px; }
+  .vl-foot { color: var(--muted, #4d6367); font-size: 12px; text-align: center; padding: 12px 0 40px; }
+  @media (max-width: 380px) { .vl-btn-grid { grid-template-columns: 1fr; } .vl-inline { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="vl-mobile">
+  <header class="vl-top">
+    <div class="vl-links">
+      <a class="vl-back" href="./index.html" data-testid="m-back-home">← 现场观察首页</a>
+      <a class="vl-back" href="/vehicle-load" data-testid="m-open-workbench">工作台版</a>
+    </div>
+    <h1>车辆装载核对</h1>
+    <p>临时车候选登记、载重核对、临时装载联发放；拆分 250+50 或开具改装联改车；实称签认保存在本机，断线可重开核对。</p>
+  </header>
+
+  <output id="status" aria-live="polite"></output>
+  <div id="stats" class="vl-stats" data-testid="m-stats"></div>
+
+  <section class="vl-card" data-testid="m-original">
+    <h2>原称重联 <span id="orig-code" data-testid="m-orig-code"></span></h2>
+    <div id="orig-summary" data-testid="m-orig-summary"></div>
+    <div id="orig-items"></div>
+  </section>
+
+  <section class="vl-card" data-testid="m-register">
+    <h2>① 登记候选车（无载重资料也可先登记）</h2>
+    <form id="reg-form">
+      <label>车牌号 *
+        <input id="reg-plate" data-testid="m-reg-plate" required maxlength="20" autocomplete="off" placeholder="例如：临T-010" />
+      </label>
+      <label>车辆类型
+        <input id="reg-type" data-testid="m-reg-type" maxlength="40" autocomplete="off" placeholder="例如：临时货运车" />
+      </label>
+      <label>核准额定载重（公斤，留空 = 暂无载重资料）
+        <input id="reg-rated" data-testid="m-reg-rated" inputmode="decimal" placeholder="留空表示无资料" />
+      </label>
+      <label class="vl-check">
+        <input id="reg-approved" data-testid="m-reg-approved" type="checkbox" />
+        <span>载重已核准、资质符合（勾选后才能做发放接收端）</span>
+      </label>
+      <label>司机 / 联系人
+        <input id="reg-driver" data-testid="m-reg-driver" maxlength="20" autocomplete="off" />
+      </label>
+      <p><button type="submit" data-testid="m-register-submit">登记候选车</button></p>
+    </form>
+    <div id="candidate-list" data-testid="m-candidate-list"></div>
+  </section>
+
+  <section class="vl-card" data-testid="m-boarding">
+    <h2>② 核对装备是否允许上车</h2>
+    <form id="board-form" class="vl-inline">
+      <label>车辆
+        <select id="board-vehicle" data-testid="m-board-vehicle"></select>
+      </label>
+      <label>拟装重量（公斤）
+        <input id="board-weight" data-testid="m-board-weight" inputmode="decimal" value="300" />
+      </label>
+      <button type="submit" data-testid="m-board-submit">核对能否上车</button>
+    </form>
+    <p id="board-result" class="vl-result" data-testid="m-board-result"></p>
+  </section>
+
+  <section class="vl-card" data-testid="m-pending">
+    <h2>③ 待装列表：原因 / 已实装重量 / 继续核对</h2>
+    <div id="pending-list" data-testid="m-pending-list"></div>
+  </section>
+
+  <section class="vl-card" data-testid="m-workbench">
+    <h2>④ 装备调用 · 凭临时装载联实际发放</h2>
+    <div id="preflight" class="vl-preflight" data-testid="m-preflight"></div>
+    <div id="pieces" data-testid="m-pieces"></div>
+    <div class="vl-btn-grid">
+      <button type="button" data-act="split" data-testid="m-split">库管批准：拆分 250 + 50</button>
+      <button type="button" data-act="transfer-all" data-testid="m-transfer-all">改装联：原 300 全交合格车</button>
+      <button type="button" data-act="issue-250" data-testid="m-issue-250">尝试发放 250 到旧车</button>
+      <button type="button" data-act="issue-50" data-testid="m-issue-50">尝试发放余 50 到合格车</button>
+      <button type="button" class="secondary" data-act="change-50" data-testid="m-change-50">只把余 50 提交改装联</button>
+      <button type="button" class="secondary" data-act="return-250" data-testid="m-return-250">冲突处置：退载已装 250</button>
+      <button type="button" class="secondary span2" data-act="reopen" data-testid="m-reopen">断线重开核对（只读不扣量）</button>
+    </div>
+    <div id="recovery" data-testid="m-recovery"></div>
+  </section>
+
+  <section class="vl-card" data-testid="m-signoff">
+    <h2>⑤ 车辆管理 · 实称签认（手机本地保存）</h2>
+    <form id="sign-form" class="vl-inline">
+      <label>签认人
+        <input id="signer" data-testid="m-signer" value="何涛" maxlength="20" />
+      </label>
+      <label>实称重量（公斤，默认原联 350）
+        <input id="sign-weight" data-testid="m-sign-weight" inputmode="decimal" value="350" />
+      </label>
+      <button type="submit" data-testid="m-sign-submit">实称签认并保存本机</button>
+    </form>
+    <ul id="signoff-list" class="vl-list" data-testid="m-signoff-list"></ul>
+  </section>
+
+  <section class="vl-card" data-testid="m-ledger">
+    <h2>⑥ 改装联与发放台账（幂等对账）</h2>
+    <div id="ledger-summary" data-testid="m-ledger-summary"></div>
+    <div id="transfer-list" data-testid="m-transfer-list"></div>
+    <ul id="event-list" class="vl-list" data-testid="m-event-list"></ul>
+    <div class="vl-btn-grid">
+      <button type="button" class="secondary" data-act="export" data-testid="m-export">导出本机核对 JSON</button>
+      <button type="button" class="secondary" data-act="reset" data-testid="m-reset">恢复示例剧本</button>
+    </div>
+  </section>
+
+  <footer class="vl-foot">
+    数据保存在本设备 localStorage（<code>flood-control-patrol:vehicle-load:v1</code>），离线可办理、断线可重开；
+    与工作台 <code>/vehicle-load</code> 使用同一状态键、同一张原称重联。
+  </footer>
+</main>
+<script type="module" src="./vehicle.js"></script>
+</body>
+</html>

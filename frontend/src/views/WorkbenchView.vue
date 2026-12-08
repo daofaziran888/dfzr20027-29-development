@@ -6,6 +6,9 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
+        <RouterLink v-if="moduleKey === 'vehicle'" class="btn primary" data-testid="open-vehicle-load" to="/vehicle-load">
+          临时车装载核对（手机入口）
+        </RouterLink>
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>

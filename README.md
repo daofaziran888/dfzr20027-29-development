@@ -13,9 +13,15 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端（唯一运行单元）
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
+│   ├── src/views/VehicleLoadView.vue     车辆装载核对专用工作台（候选车/装载联/改装联）
 │   ├── src/domain/           每个模块独立数据计算与状态逻辑
+│   │   └── vehicle-load.ts   临时车载重核对、拆分 250+50、改装联改车、幂等台账、断线恢复
 │   ├── src/api/local-service.ts   本地数据服务：列表、筛选、动作流转、导出
 │   ├── src/data/             模块元数据 / 示例数据 / localStorage 持久化
+│   │   └── vehicle-load-store.ts 装载核对状态的本机持久化（与手机页同键同形状）
+│   ├── public/desk/          手机端 PWA（/desk/index.html 现场观察，/desk/vehicle.html 车辆装载核对）
+│   │   ├── load-core.js      手机端装载核对纯逻辑（与 vehicle-load.ts 同规则，vitest 双覆盖）
+│   │   └── vehicle.js        手机装载核对页面控制器
 │   └── vite.config.ts        dev server 配置（open: false，无 /api 代理）
 ├── .gitignore
 └── docker-compose.yml
@@ -58,10 +64,42 @@ npm run build
 | 演练记录 | `drill` | 演练记录 | 演练日期、演练地点、参与人员 |
 | 应急通讯 | `contact` | 通讯录 | 姓名、单位、职务 |
 | 车辆管理 | `vehicle` | 应急车辆 | 车牌号、车辆类型、载重 |
+| 车辆装载核对 | `vehicle-load`（专用视图 `/vehicle-load`） | 装载联 / 候选车 / 改装联 | 原称重联、当前挂斗额定、已实装、待装件、幂等台账 |
 | 医疗装备 | `medicine` | 医疗装备 | 装备名称、规格、现有数量 |
 | 值班安排 | `duty` | 值班表 | 值班日期、班次、值班人员 |
 | 离线草稿 | `draft` | 草稿记录 | 点位编号、创建时间、数据内容 |
 | 导出报告 | `export` | 巡检报告 | 报告名称、报告周期、生成日期 |
+
+## 车辆装载核对（手机端临时车入口）
+
+车辆管理在手机上新增「车辆装载核对」入口：手机 PWA 页 `/desk/vehicle.html`（首页 `/desk/index.html` 有入口卡片），
+工作台版路由 `/vehicle-load`（车辆管理页顶部按钮与左侧导航「车辆装载核对」均可进入）。
+两个入口共用领域核心 `src/domain/vehicle-load.ts`、同一 localStorage 键
+`flood-control-patrol:vehicle-load:v1` 与同一张原称重联 `CW-YC-20261208-01`。
+
+示例剧本与题目数字严格一致：旧挂斗 `GD-900` 额定 900 公斤；调度 06:50 确认新挂斗 `GD-600` 额定 600 公斤，
+但换挂录入失败（待装列表会同时说明「换挂录入失败」「按现在额定超出 50 公斤」「300 确认未完成」）；
+旧车已按原称重联两件实际原件（200kg @07:12、150kg @07:26）实装 350 公斤，永远可按原件与装车时刻对账；
+临时装载联 `LS-LS-20261208-01` 上还有 300 公斤待装，当前剩额 `600-350=250`；
+已核准额定 1200 公斤、资质符合的 `防B-026` 可立即接余 300；`临T-009` 是只登记、无载重资料的候选车。
+
+规则与不变量（由 `tests/vehicle-load.test.ts` 与 `tests/desk-load-core.test.ts` 覆盖，`npm test` 运行全部 45 条）：
+
+- **候选登记与核对分离**：无载重资料也能登记候选车，但 `ratingStatus` 非「已核准」且资质不符时，
+  `checkBoarding` / 拆分 / 改装联均拒绝其作为仓库发放接收端，不发任何装备；核准额定后才可接收。
+- **两条处置路径**：① 库管批准把原 300 拆成合计相等的已称重件 `250（先装旧车至 600 满额）+ 50（防B-026 接余）`，
+  每件必须有实称记录、实发重量与称重件一致、逐件过当前额定容量；② 开具 `ZG-*` 改装联把原 300 整单改给合格车，
+  旧车 350 基线不变。
+- **冲突检测**：250 已实际装到旧车后再提交「整单 300 改装」返回 `CONFLICT_PART_ALREADY_LOADED`，
+  提示先退载 250 再整单改车（退载件可随同一张改装联重新改车），或只改剩余 50。
+- **幂等**：发放与改车使用确定性幂等键并校验件状态；重复打开同一装载联、重复点击发放/改车不会多扣一份 300。
+  纯读取的 `reopenSlip` / `recoveryPlan` 不落账。
+- **断线重开恢复清单**：逐件给出 `改车 / 退载 / 发放 / 核对` 待办；实际在载超过当前额定还会生成退载项。
+- **手机本地签认**：实称签认生成 `QS-*` 记录（`device: phone-local`）并随状态写入 localStorage；
+  再次进入装备调用先跑 `preflightInvocation`（核 350 实际装载、当前额定、剩额、原因），再提交 `submitVehicleChange`。
+
+手机端 `public/desk/load-core.js` 是上述规则的无依赖 ESM 移植（与 TS 核心同编号、同状态形状），
+`public/desk/vehicle.js` 负责渲染与交互；Service Worker 已预缓存新页面，离线重开可用。
 
 ## 约定
 
@@ -75,4 +113,13 @@ npm run build
 
 ## 工作台使用
 
-移动入口 /desk/index.html。使用 HTTPS 或 localhost 首次在线打开。草稿存于 localStorage，确认的日志存于 IndexedDB。支持定位、离线重开及 JSON 导出，数据按设备及站点保留。
+移动入口 /desk/index.html（现场观察），车辆装载核对入口 /desk/vehicle.html。使用 HTTPS 或 localhost 首次在线打开。草稿存于 localStorage，确认的日志存于 IndexedDB。支持定位、离线重开及 JSON 导出，数据按设备及站点保留。
+
+## 测试与构建
+
+```bash
+cd frontend
+npm test          # vitest run：业务测试 + 车辆装载核对 TS/手机核心测试
+npm run typecheck # vue-tsc --noEmit
+npm run build     # 类型检查 + vite 生产构建（含 public/desk 手机页）
+```

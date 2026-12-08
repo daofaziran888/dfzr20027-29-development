@@ -151,3 +151,24 @@ body main {
   max-width: 620px;
   padding-bottom: max(42px, env(safe-area-inset-bottom));
 }
+.vl-home-entry {
+  border-left: 6px solid var(--accent);
+  background: linear-gradient(180deg, #f4faf7, #ffffff);
+}
+.vl-home-entry h2 {
+  color: var(--accent);
+}
+.vl-entry-link {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff !important;
+  border-radius: 8px;
+  padding: 12px 18px;
+  font-weight: 700;
+  text-decoration: none;
+  min-height: 44px;
+  line-height: 20px;
+}
+.vl-entry-link:active {
+  opacity: 0.85;
+}
